@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yubi Bond Pricing Engine</title>
+<style>
+  :root { --bg:#0b1220; --panel:#121a2b; --panel2:#18223a; --line:#24304d; --text:#e6ebf5;
+          --muted:#8f9bb8; --accent:#f5a623; --blue:#4f8cff; --green:#2ecc8f; --red:#ff5d6c;
+          --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:14px/1.45 -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+  header { display:flex; align-items:center; gap:18px; padding:14px 22px; border-bottom:1px solid var(--line);
+           background:linear-gradient(90deg,#0e1830,#0b1220); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; font-weight:650; letter-spacing:.2px; }
+  header h1 span { color:var(--accent); }
+  .badges { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .badge { background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:3px 10px;
+           font-size:12px; color:var(--muted); }
+  .badge b { color:var(--text); font-weight:600; }
+  nav { display:flex; gap:4px; padding:10px 22px 0; }
+  nav button { background:none; border:none; color:var(--muted); padding:8px 14px; font-size:14px;
+               border-bottom:2px solid transparent; cursor:pointer; }
+  nav button.active { color:var(--text); border-color:var(--accent); }
+  main { padding:16px 22px 40px; }
+  .tab { display:none; } .tab.active { display:block; }
+  .grid { display:grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap:16px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600; text-transform:uppercase;
+             letter-spacing:.6px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; cursor:pointer; user-select:none; position:sticky; top:0;
+       background:var(--panel); }
+  td:first-child, th:first-child, td.l, th.l { text-align:left; }
+  tbody tr { cursor:pointer; } tbody tr:hover { background:var(--panel2); }
+  tbody tr.sel { background:#1f2c4d; }
+  .scroll { max-height:72vh; overflow:auto; }
+  .num { font-family:var(--mono); }
+  .pill { display:inline-block; padding:1px 7px; border-radius:6px; font-size:11px; background:var(--panel2);
+          color:var(--muted); border:1px solid var(--line); }
+  .pill.model_fallback, .pill.warn { color:var(--accent); border-color:#5a4520; }
+  .metrics { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:8px; margin-bottom:12px; }
+  .metric { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .metric .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .metric .v { font-family:var(--mono); font-size:15px; margin-top:2px; }
+  canvas { width:100%; height:220px; display:block; background:var(--panel2); border-radius:8px;
+           border:1px solid var(--line); margin:6px 0 12px; }
+  .row2 { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  .muted { color:var(--muted); } .warnings { color:var(--accent); margin:6px 0; }
+  form { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:10px 12px; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
+  input, select { background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:6px;
+                  padding:7px 8px; font:13px var(--mono); }
+  button.primary { background:var(--accent); color:#1a1300; border:none; border-radius:6px; padding:9px 16px;
+                   font-weight:650; cursor:pointer; align-self:end; }
+  .err { color:var(--red); white-space:pre-wrap; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  code { font-family:var(--mono); color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Yubi <span>Bond Pricing Engine</span></h1>
+  <div class="badges" id="badges"></div>
+</header>
+<nav id="nav">
+  <button data-tab="book" class="active">Book</button>
+  <button data-tab="pricer">Pricer</button>
+  <button data-tab="curves">Curves</button>
+  <button data-tab="quarantine">Quarantine</button>
+  <button data-tab="demand">Demand model</button>
+</nav>
+<main>
+  <section class="tab active" id="tab-book">
+    <div class="grid">
+      <div class="card"><h2>Priced book</h2><div class="scroll"><table id="book"></table></div></div>
+      <div class="card" id="detail"><h2>Drill-down</h2><p class="muted">Select a bond.</p></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-pricer">
+    <div class="grid">
+      <div class="card"><h2>Term sheet</h2>
+        <form id="pform">
+          <label>bond_id<input name="bond_id" value="NEW-BOND-1"></label>
+          <label>bond_type<select name="bond_type"><option>fixed</option><option>zero</option>
+            <option>frn</option><option>amortizing</option></select></label>
+          <label>curve_id<select name="curve_id" id="curveSel"></select></label>
+          <label>issue_date<input name="issue_date" value="2025-03-15"></label>
+          <label>maturity<input name="maturity" value="2035-03-15"></label>
+          <label>coupon_rate (decimal)<input name="coupon_rate" value="0.0725"></label>
+          <label>frequency<select name="frequency"><option>2</option><option>1</option><option>4</option>
+            <option>12</option></select></label>
+          <label>day_count<select name="day_count"><option>30/360-BB</option><option>ACT/ACT-ICMA</option>
+            <option>ACT/ACT-AFB</option><option>ACT/ACT-ISDA</option><option>ACT/365F</option>
+            <option>ACT/360</option><option>30/360-US</option><option>30E/360</option>
+            <option>30E/360-ISDA</option></select></label>
+          <label>payment_convention<select name="payment_convention"><option>following</option>
+            <option>modified_following</option><option>preceding</option><option>unadjusted</option></select></label>
+          <label>calendar<select name="calendar"><option>IN</option><option>WEEKENDS</option></select></label>
+          <label>ex_coupon_days<input name="ex_coupon_days" value="0"></label>
+          <label>end_of_month<select name="end_of_month"><option>false</option><option>true</option></select></label>
+          <label>call_schedule (date:price;...)<input name="call_schedule" placeholder="2030-03-15:100"></label>
+          <label>amortization (date:fraction;...)<input name="amortization" placeholder="2033-03-15:0.25"></label>
+          <label>index_fixing (FRN)<input name="index_fixing" placeholder="0.055"></label>
+          <label>quote_type<select name="quote_type"><option>yield</option><option>clean</option>
+            <option>dirty</option><option>spread</option><option>model</option></select></label>
+          <label>quote value<input name="value" value="0.0710"></label>
+          <label>face_amount<input name="face_amount" value="1000000"></label>
+          <button class="primary" type="submit">Price</button>
+        </form>
+        <p class="err" id="perr"></p>
+      </div>
+      <div class="card" id="pdetail"><h2>Result</h2><p class="muted">Fill the term sheet and press Price.</p></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-curves">
+    <div class="card"><h2>Zero curves (continuous, ACT/365F)</h2>
+      <div class="legend" id="clegend"></div><canvas id="czero" style="height:330px"></canvas>
+      <h2>1M forward rates (piecewise flat: log-linear DF interpolation)</h2>
+      <canvas id="cfwd" style="height:260px"></canvas>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-quarantine">
+    <div class="card"><h2>Quarantined inputs - fail-closed, no price emitted</h2>
+      <table id="rej"></table></div>
+  </section>
+
+  <section class="tab" id="tab-demand">
+    <div class="card" id="demand"></div>
+  </section>
+</main>
+<script>
+"use strict";
+const COLORS = ["#4f8cff", "#f5a623", "#2ecc8f", "#ff5d6c", "#b38cff", "#4dd0e1"];
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f = (v, d = 4) => (v === null || v === undefined || Number.isNaN(v)) ? "-" : Number(v).toFixed(d);
+const pct = (v, d = 4) => (v === null || v === undefined) ? "-" : (100 * v).toFixed(d) + "%";
+
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.error || body.reason || JSON.stringify(body.rejections || body));
+  return body;
+}
+
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "curves") drawCurves();
+}));
+
+// ------------------------------------------------------------------ charts
+function setupCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h); return [ctx, w, h];
+}
+function axes(ctx, w, h, x0, x1, y0, y1, fx, fy, pad) {
+  ctx.strokeStyle = "#24304d"; ctx.fillStyle = "#8f9bb8"; ctx.font = "11px Segoe UI, sans-serif"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (h - pad.t - pad.b) * i / 4, v = y1 - (y1 - y0) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    ctx.fillText(fy(v), 6, y + 4);
+  }
+  for (let i = 0; i <= 5; i++) {
+    const x = pad.l + (w - pad.l - pad.r) * i / 5, v = x0 + (x1 - x0) * i / 5;
+    ctx.fillText(fx(v), x - 12, h - 6);
+  }
+}
+function lineChart(cv, series, fx, fy, marker) {
+  const [ctx, w, h] = setupCanvas(cv), pad = {l: 58, r: 14, t: 12, b: 24};
+  const xs = series.flatMap((s) => s.x), ys = series.flatMap((s) => s.y).filter((v) => v !== null);
+  if (!xs.length) return;
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const m = (y1 - y0) * 0.08 || Math.abs(y1) * 0.05 || 1; y0 -= m; y1 += m;
+  const X = (v) => pad.l + (v - x0) / (x1 - x0 || 1) * (w - pad.l - pad.r);
+  const Y = (v) => pad.t + (y1 - v) / (y1 - y0) * (h - pad.t - pad.b);
+  axes(ctx, w, h, x0, x1, y0, y1, fx, fy, pad);
+  series.forEach((s, k) => {
+    ctx.strokeStyle = s.color || COLORS[k % COLORS.length]; ctx.lineWidth = 2; ctx.beginPath();
+    s.x.forEach((xv, i) => { const p = [X(xv), Y(s.y[i])]; i ? ctx.lineTo(...p) : ctx.moveTo(...p); });
+    ctx.stroke();
+  });
+  if (marker) {
+    ctx.fillStyle = "#f5a623"; ctx.beginPath(); ctx.arc(X(marker[0]), Y(marker[1]), 5, 0, 7); ctx.fill();
+  }
+}
+function barChart(cv, labels, values, fmt, color) {
+  const [ctx, w, h] = setupCanvas(cv), pad = {l: 58, r: 10, t: 12, b: 24};
+  if (!values.length) return;
+  const y1 = Math.max(0, ...values) * 1.08 || 1, y0 = Math.min(0, ...values) * 1.08;
+  const Y = (v) => pad.t + (y1 - v) / (y1 - y0) * (h - pad.t - pad.b);
+  axes(ctx, w, h, 0, 0, y0, y1, () => "", fmt, pad);
+  const bw = (w - pad.l - pad.r) / values.length;
+  values.forEach((v, i) => {
+    ctx.fillStyle = color || "#4f8cff";
+    ctx.fillRect(pad.l + i * bw + bw * 0.15, Math.min(Y(v), Y(0)), Math.max(bw * 0.7, 1), Math.abs(Y(v) - Y(0)));
+  });
+  ctx.fillStyle = "#8f9bb8"; ctx.font = "10px Segoe UI, sans-serif";
+  const step = Math.ceil(labels.length / 8);
+  labels.forEach((l, i) => { if (i % step === 0) ctx.fillText(l, pad.l + i * bw, h - 6); });
+}
+
+// ------------------------------------------------------------------- book
+const COLS = [
+  ["bond_id", "Bond", (r) => esc(r.bond_id), "l"],
+  ["bond_type", "Type", (r) => esc(r.bond_type), "l"],
+  ["price_source", "Source", (r) => `<span class="pill ${esc(r.price_source)}">${esc(r.price_source)}</span>`, "l"],
+  ["clean_price", "Clean", (r) => f(r.clean_price)],
+  ["accrued_interest", "Accrued", (r) => f(r.accrued_interest)],
+  ["yield_to_worst", "YTW", (r) => pct(r.yield_to_worst, 3)],
+  ["z_spread_bps", "Z (bp)", (r) => f(r.z_spread_bps, 1)],
+  ["modified_duration", "ModDur", (r) => f(r.modified_duration, 3)],
+  ["dv01", "DV01", (r) => f(r.dv01, 4)],
+  ["ped", "PED", (r) => f(r.demand && r.demand.price_elasticity_of_demand, 1)],
+];
+let BOOK = null, sortKey = null, sortDir = 1;
+
+function renderBook() {
+  const rows = [...BOOK.results];
+  if (sortKey) rows.sort((a, b) => {
+    const va = sortKey === "ped" ? (a.demand || {}).price_elasticity_of_demand : a[sortKey];
+    const vb = sortKey === "ped" ? (b.demand || {}).price_elasticity_of_demand : b[sortKey];
+    return (va > vb ? 1 : va < vb ? -1 : 0) * sortDir;
+  });
+  $("#book").innerHTML = "<thead><tr>" + COLS.map((c) => `<th class="${c[3] || ""}" data-k="${c[0]}">${c[1]}</th>`).join("") +
+    "</tr></thead><tbody>" + rows.map((r) => `<tr data-id="${esc(r.bond_id)}">` +
+    COLS.map((c) => `<td class="${c[3] || "num"}">${c[2](r)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+  $("#book").querySelectorAll("th").forEach((th) => th.addEventListener("click", () => {
+    sortDir = sortKey === th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; renderBook();
+  }));
+  $("#book").querySelectorAll("tbody tr").forEach((tr) => tr.addEventListener("click", async () => {
+    $("#book").querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel")); tr.classList.add("sel");
+    try { renderDetail($("#detail"), await getJSON("/api/bond/" + encodeURIComponent(tr.dataset.id))); }
+    catch (e) { $("#detail").innerHTML = `<h2>Drill-down</h2><p class="err">${esc(e.message)}</p>`; }
+  }));
+}
+
+function renderDetail(el, d) {
+  if (!d.ok) { el.innerHTML = `<h2>Rejected</h2><p class="err">${esc(d.reason)}</p>`; return; }
+  const dem = d.demand || {};
+  const m = [
+    ["Clean", f(d.clean_price, 6)], ["Dirty", f(d.dirty_price, 6)], ["Accrued", f(d.accrued_interest, 6)],
+    ["Settles", esc(d.settlement_date)], ["YTM", pct(d.yield_to_maturity)], ["YTW", pct(d.yield_to_worst)],
+    ["Workout", esc(d.workout)], ["Z-spread", f(d.z_spread_bps, 2) + " bp"],
+    ["Mod. duration", f(d.modified_duration, 4)], ["Eff. duration", f(d.effective_duration, 4)],
+    ["Convexity", f(d.convexity, 3)], ["DV01 /100", f(d.dv01, 5)],
+    ["PED (price)", f(dem.price_elasticity_of_demand, 1)], ["Offer clean", f(dem.offer_clean_price, 4)],
+    ["Concession", dem.optimal_concession_bps !== undefined ? f(dem.optimal_concession_bps, 2) + " bp" : "-"],
+    ["Source", esc(d.price_source)],
+  ];
+  const t = d.trade_ticket || {};
+  el.innerHTML = `<h2>${esc(d.bond_id)} <span class="pill">${esc(d.bond_type)}</span> <span class="pill">${esc(d.day_count)}</span></h2>` +
+    (d.warnings && d.warnings.length ? `<div class="warnings">! ${d.warnings.map(esc).join("<br>! ")}</div>` : "") +
+    `<div class="metrics">${m.map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</div>` +
+    `<div class="muted">Price-yield curve (dirty per 100); marker = current</div><canvas class="py"></canvas>` +
+    `<div class="row2"><div><div class="muted">Cash-flow present values</div><canvas class="cf"></canvas></div>` +
+    `<div><div class="muted">Key-rate durations</div><canvas class="krd"></canvas></div></div>` +
+    `<div class="muted">Trade ticket (exact decimal): face ${esc(t.face_amount)} | principal <code>${esc(t.principal)}</code> + accrued <code>${esc(t.accrued)}</code> = <code>${esc(t.consideration)}</code></div>`;
+  const prof = d.price_yield_profile || [];
+  lineChart(el.querySelector(".py"), [{x: prof.map((p) => p.yield * 100), y: prof.map((p) => p.dirty_price)}],
+    (v) => v.toFixed(2) + "%", (v) => v.toFixed(2), [d.yield_to_worst * 100, d.dirty_price]);
+  barChart(el.querySelector(".cf"), d.cashflows.map((c) => c.pay_date.slice(0, 7)), d.cashflows.map((c) => c.present_value), (v) => v.toFixed(1));
+  const k = d.key_rate_durations || [];
+  barChart(el.querySelector(".krd"), k.map((x) => x.node.slice(0, 7)), k.map((x) => x.krd), (v) => v.toFixed(2), "#f5a623");
+}
+
+// ---------------------------------------------------------------- curves
+let CURVES = null;
+function drawCurves() {
+  if (!CURVES) return;
+  $("#clegend").innerHTML = CURVES.map((c, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(c.curve_id)}</span>`).join("");
+  lineChart($("#czero"), CURVES.map((c) => ({x: c.grid, y: c.zero.map((v) => v * 100)})), (v) => v.toFixed(0) + "y", (v) => v.toFixed(2) + "%");
+  lineChart($("#cfwd"), CURVES.map((c) => ({x: c.grid, y: c.forward.map((v) => v * 100)})), (v) => v.toFixed(0) + "y", (v) => v.toFixed(2) + "%");
+}
+
+// ---------------------------------------------------------------- pricer
+$("#pform").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = Object.fromEntries(new FormData(ev.target).entries());
+  const {quote_type, value, face_amount, ...ts} = fd;
+  Object.keys(ts).forEach((k) => { if (ts[k] === "") delete ts[k]; });
+  const body = {termsheet: ts, face_amount: Number(face_amount),
+                quote: quote_type === "model" ? null : {quote_type, value}};
+  $("#perr").textContent = "";
+  try {
+    const d = await getJSON("/api/price", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    renderDetail($("#pdetail"), d);
+  } catch (e) { $("#perr").textContent = e.message; }
+});
+
+// ------------------------------------------------------------------ boot
+(async function boot() {
+  try {
+    const [health, book, curves] = await Promise.all([getJSON("/api/health"), getJSON("/api/book"), getJSON("/api/curves")]);
+    BOOK = book; CURVES = curves;
+    const s = book.summary;
+    $("#badges").innerHTML = [["Valuation", health.valuation_date], ["Priced", s.priced], ["Quarantined", s.rejected],
+      ["Kernel", (1000 * s.kernel_seconds).toFixed(1) + " ms"], ["Digest", s.digest_sha256.slice(0, 12)], ["v", health.version]]
+      .map(([k, v]) => `<span class="badge">${k} <b>${esc(v)}</b></span>`).join("");
+    $("#curveSel").innerHTML = health.curves.map((c) => `<option>${esc(c)}</option>`).join("");
+    renderBook();
+    $("#rej").innerHTML = "<thead><tr><th class='l'>Bond</th><th class='l'>Stage</th><th class='l'>Reason</th></tr></thead><tbody>" +
+      book.rejections.map((r) => `<tr><td class="l">${esc(r.bond_id)}</td><td class="l"><span class="pill warn">${esc(r.stage)}</span></td><td class="l" style="white-space:normal">${esc(r.reason)}</td></tr>`).join("") + "</tbody>";
+    const dm = book.demand_model;
+    $("#demand").innerHTML = "<h2>Price elasticity of demand - PPML with bond fixed effects</h2>" + (dm ?
+      `<div class="metrics">${[["beta (per bp)", f(dm.beta, 5)], ["robust SE", f(dm.se_beta, 5)],
+        ["95% CI", f(dm.ci95[0], 4) + " .. " + f(dm.ci95[1], 4)], ["p-value", Number(dm.p_value).toExponential(2)],
+        ["RFQs", dm.n_obs], ["bonds", dm.n_bonds], ["zero fills", dm.n_zero], ["identified", dm.identified],
+        ["optimal concession", f(dm.optimal_concession_bps, 2) + " bp"], ["IRLS iterations", dm.iterations]]
+        .map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
+       <p class="muted">E[Q] = exp(a<sub>bond</sub> + beta * pickup<sub>bp</sub>). A bond's price elasticity is
+       <code>-beta * 1e4 / ModDur</code>; the margin-maximising offer is <code>1/beta</code> bp rich to fair
+       (capped by policy). Estimated on <code>data/rfq.csv</code>.</p>` : "<p class='muted'>No RFQ data loaded.</p>");
+    const first = $("#book tbody tr"); if (first) first.click();
+  } catch (e) { document.body.insertAdjacentHTML("afterbegin", `<p class="err">Failed to load: ${esc(e.message)}</p>`); }
+})();
+window.addEventListener("resize", () => { if ($("#tab-curves").classList.contains("active")) drawCurves(); });
+</script>
+</body>
+</html>

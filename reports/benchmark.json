@@ -1,0 +1,89 @@
+{
+  "environment": {
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "engine": "2.0.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 190 Stepping 0, GenuineIntel",
+    "cpu_count": 8,
+    "valuation_date": "2026-12-04",
+    "book": "seeded synthetic, realistic frequency mix (1/2/4 per year), 0.1-30y, all 9 day counts, 5 roll conventions, stubs, EOM, ex-coupon, zero/FRN/amortising/callable; quotes: 40% spread, 30% yield, 20% clean"
+  },
+  "books": [
+    {
+      "bonds": 1000,
+      "rows": 1202,
+      "cashflows": 33609,
+      "priced": 1000,
+      "rejected": 0,
+      "invariant_rejections": 0,
+      "cold_seconds": 0.5139,
+      "cold_bonds_per_s": 1946,
+      "warm_seconds": 0.1463,
+      "warm_bonds_per_s": 6837,
+      "kernel_seconds": 0.038361,
+      "digest": "b49f19df6a83328d"
+    },
+    {
+      "bonds": 10000,
+      "rows": 11847,
+      "cashflows": 347381,
+      "priced": 9998,
+      "rejected": 2,
+      "invariant_rejections": 0,
+      "cold_seconds": 5.1663,
+      "cold_bonds_per_s": 1936,
+      "warm_seconds": 1.6314,
+      "warm_bonds_per_s": 6130,
+      "kernel_seconds": 0.533126,
+      "digest": "c5221e4f348b018e"
+    },
+    {
+      "bonds": 100000,
+      "rows": 118722,
+      "cashflows": 3471766,
+      "priced": 99973,
+      "rejected": 27,
+      "invariant_rejections": 0,
+      "cold_seconds": 58.8407,
+      "cold_bonds_per_s": 1700,
+      "warm_seconds": 20.6308,
+      "warm_bonds_per_s": 4847,
+      "kernel_seconds": 7.203149,
+      "digest": "bcf225779833bf3a"
+    }
+  ],
+  "tick": {
+    "rows": 59504,
+    "cashflows": 1749308,
+    "seconds": 1.341,
+    "rows_per_s": 44372,
+    "cashflows_per_s": 1304445,
+    "yield_iterations_mean": 5.53,
+    "yield_iterations_max": 7
+  },
+  "latency": {
+    "requests": 1500,
+    "note": "one bond per call through the full engine path: legs, prep, kernel, invariant gate, report",
+    "cold_p50_us": 3068.4,
+    "cold_p95_us": 4994.7,
+    "cold_p99_us": 6592.1,
+    "warm_p50_us": 2045.7,
+    "warm_p95_us": 3027.3,
+    "warm_p99_us": 3647.8
+  },
+  "baselines": {
+    "rows": 2000,
+    "kernel_yield_seconds": 0.01497,
+    "scalar_reference_seconds": 0.925,
+    "speedup_vs_scalar": 61.8,
+    "max_abs_yield_diff_vs_scalar": 1.0547118733938987e-15,
+    "quantlib_bonds": 1381,
+    "quantlib_yield_seconds": 0.1339,
+    "quantlib_us_per_bond": 97.0,
+    "kernel_us_per_bond_same_set": 5.86,
+    "speedup_vs_quantlib": 16.5,
+    "max_abs_yield_diff_vs_quantlib": 1.790234627208065e-15,
+    "comparison": "same fixed/zero bonds and prices; QuantLib one call per bond via Python bindings, kernel one batched call"
+  }
+}

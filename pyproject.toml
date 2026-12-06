@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yubi-bond-engine"
+version = "2.0.0"
+description = "Deterministic, vectorised, invariant-gated bond pricing engine (Yubi Campus Challenge, Problem 1)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy==2.5.5"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "hypothesis==6.170.29", "QuantLib==1.44"]
+
+[project.scripts]
+bond-engine = "bond_engine.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bond_engine = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::RuntimeWarning"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+# B905: zip() lengths are equal by construction (CSR rows); B023: closures in
+# curve bootstrap are evaluated inside the same loop iteration that binds them.
+ignore = ["E501", "B905", "B023"]

@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pinned image
+        run: docker build -t yubi-bond-engine:ci .
+      - name: One-command run on sample data (mandate: < 3 min)
+        run: timeout 180 docker run --rm yubi-bond-engine:ci run
+      - name: Full test suite (unit, invariants, QuantLib parity, robustness, stress)
+        run: docker run --rm yubi-bond-engine:ci verify
+      - name: Quick benchmark
+        run: docker run --rm yubi-bond-engine:ci bench --quick
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff@0.14.0 check src tests scripts
