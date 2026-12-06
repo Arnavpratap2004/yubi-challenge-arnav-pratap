@@ -13,13 +13,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Build pinned image
+      - name: "Build pinned image"
         run: docker build -t yubi-bond-engine:ci .
-      - name: One-command run on sample data (mandate: < 3 min)
+      - name: "One-command run on sample data (mandate: under 3 min)"
         run: timeout 180 docker run --rm yubi-bond-engine:ci run
-      - name: Full test suite (unit, invariants, QuantLib parity, robustness, stress)
+      - name: "Full test suite (unit, invariants, QuantLib parity, robustness, stress)"
         run: docker run --rm yubi-bond-engine:ci verify
-      - name: Quick benchmark
+      - name: "Quick benchmark"
         run: docker run --rm yubi-bond-engine:ci bench --quick
 
   lint:
