@@ -2,7 +2,7 @@
 **Candidate Name:** Arnav Pratap
 **Institution & Roll Identifier:** Vellore Institute of Technology (VIT), Vellore | 23BCE0891
 **GitHub Repository Link:** https://github.com/Arnavpratap2004/yubi-challenge-arnav-pratap
-**Target Commit Hash:** [SHA]
+**Target Commit Hash:** `9ea7ec85533f656b58dfa005d032f6571842052e`
 
 ## 1. Problem Definition
 Turn term sheets and market data into prices defensible to the basis point. The hard part is conventions (day counts, stubs, rolls, record dates, calls, amortisation, fixings), not discounting. Results must be reproducible, fast, and safe: a wrong number is worse than none. Price elasticity of demand (how investor demand responds to price) is estimated from RFQ data.
